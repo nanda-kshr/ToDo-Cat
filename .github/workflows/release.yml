@@ -123,7 +123,16 @@ jobs:
         run: |
           cd app
           flutter pub get
-          flutter build macos --release
+          flutter build macos --release --config-only
+          xcodebuild -workspace macos/Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -derivedDataPath build/macos \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          codesign --force --deep --sign - build/macos/Build/Products/Release/TodoCat.app
 
       - name: Package macOS DMG
         run: |
