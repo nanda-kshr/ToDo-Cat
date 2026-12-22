@@ -136,18 +136,24 @@ jobs:
 
       - name: Package macOS DMG
         run: |
+          brew install create-dmg
           VERSION=$(grep 'version:' app/pubspec.yaml | head -n1 | cut -d' ' -f2 | cut -d'+' -f1)
           APP_PATH="app/build/macos/Build/Products/Release/TodoCat.app"
-          STAGING_DIR="app/build/dmg_staging"
           OUTPUT_DMG="TodoCat-${VERSION}-macos.dmg"
 
-          rm -rf "$STAGING_DIR" "$OUTPUT_DMG"
-          mkdir -p "$STAGING_DIR"
-          cp -R "$APP_PATH" "$STAGING_DIR/"
-          ln -s /Applications "$STAGING_DIR/Applications"
-
-          hdiutil create -volname "TodoCat" -srcfolder "$STAGING_DIR" -ov -format UDZO "$OUTPUT_DMG"
-          rm -rf "$STAGING_DIR"
+          rm -f "$OUTPUT_DMG"
+          create-dmg \
+            --volname "TodoCat" \
+            --background "app/macos/dmg_background.png" \
+            --window-pos 200 120 \
+            --window-size 660 400 \
+            --icon-size 110 \
+            --icon "TodoCat.app" 180 205 \
+            --hide-extension "TodoCat.app" \
+            --app-drop-link 480 205 \
+            --no-internet-enable \
+            "$OUTPUT_DMG" \
+            "$APP_PATH"
           hdiutil verify "$OUTPUT_DMG"
 
       - name: Upload macOS Artifact
