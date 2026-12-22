@@ -58,6 +58,16 @@ export async function sendPushNotification(
           channelId: "todocat_reminders",
         },
       },
+      apns: {
+        headers: {
+          "apns-priority": "10",
+        },
+        payload: {
+          aps: {
+            sound: "default",
+          },
+        },
+      },
     };
 
     const messaging = getMessaging();

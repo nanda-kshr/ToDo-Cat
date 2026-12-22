@@ -64,7 +64,7 @@ export async function PATCH(
           const participants = await User.find({ _id: { $in: allUserIds } });
           for (const p of participants) {
             if (p.fcmTokens?.length) {
-              sendPushNotification(p.fcmTokens, {
+              await sendPushNotification(p.fcmTokens, {
                 title: "Shared Task Completed!",
                 body: `All friends completed: "${task.title}"! The cat is dancing!`,
                 data: { taskId: task._id.toString() },

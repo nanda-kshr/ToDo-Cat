@@ -153,8 +153,14 @@ class TaskSyncService {
     required int todayTotalCount,
     required int catSpeed,
     required bool isFloatingOverlayRunning,
+    String? currentUserId,
   }) {
-    final tasksJson = jsonEncode(tasks.map((t) => t.toJson()).toList());
+    final nonDeletedTasks = tasks.where((t) => !t.deleted).toList();
+    final todayTasks = nonDeletedTasks
+        .where((t) => !t.completed || isToday(t.updatedAt ?? t.createdAt))
+        .toList();
+
+    final tasksJson = jsonEncode(nonDeletedTasks.map((t) => t.toJson()).toList());
     final isWhite = ThemeService.instance.isCatWhite(context);
     final isDark = ThemeService.instance.isDarkMode(context);
     final runner = ThemeService.instance.selectedRunner.value.id;
@@ -172,7 +178,6 @@ class TaskSyncService {
     );
 
     if (isFloatingOverlayRunning) {
-      final todayTasks = tasks.where((t) => !t.completed || isToday(t.updatedAt ?? t.createdAt)).toList();
       final floatingTasksJson = jsonEncode(todayTasks.map((t) => t.toJson()).toList());
       FloatingCatService.update(
         speedPercent: catSpeed,
@@ -185,8 +190,13 @@ class TaskSyncService {
     }
 
     if (MacMenuBarService.isSupported) {
-      final todayTasks = tasks.where((t) => !t.completed || isToday(t.updatedAt ?? t.createdAt)).toList();
-      final menuTasksJson = jsonEncode(todayTasks.map((t) => t.toJson()).toList());
+      final menuTasksJson = jsonEncode(todayTasks.map((t) {
+        final json = t.toJson();
+        if (t.isShared && currentUserId != null && currentUserId.isNotEmpty) {
+          json['completed'] = t.completedBy.contains(currentUserId);
+        }
+        return json;
+      }).toList());
       MacMenuBarService.update(
         speedPercent: catSpeed,
         speedMessage: speedMessage,
@@ -200,7 +210,6 @@ class TaskSyncService {
     }
 
     if (LinuxTrayService.isSupported) {
-      final todayTasks = tasks.where((t) => !t.completed || isToday(t.updatedAt ?? t.createdAt)).toList();
       LinuxTrayService.instance.update(
         activeTasks: activeCount,
         tasks: todayTasks,

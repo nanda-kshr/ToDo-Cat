@@ -383,8 +383,7 @@ class FloatingCatService : Service() {
         tasksJsonString = json
         try {
             val jsonArray = if (json.isNotEmpty()) JSONArray(json) else JSONArray()
-            val (activeCount, totalCount) = TaskUtils.countTasks(jsonArray)
-            val completedCount = (totalCount - activeCount).coerceAtLeast(0)
+            val (activeCount, completedCount, totalCount) = TaskUtils.countTodayTasks(jsonArray)
             val speed = TaskUtils.calcSpeedPercent(activeCount, totalCount)
 
             getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE).edit()

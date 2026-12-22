@@ -30,6 +30,10 @@
 	<string>NSApplication</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>GIDClientID</key>
 	<string>17924355632-6rsed166qhhhm218hi1a1ckkhu78jlvr.apps.googleusercontent.com</string>
 	<key>GIDServerClientID</key>

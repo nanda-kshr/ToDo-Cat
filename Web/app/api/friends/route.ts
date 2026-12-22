@@ -184,7 +184,7 @@ export async function POST(request: Request) {
       await reverseFriendship.save();
 
       if (targetUser.fcmTokens?.length) {
-        sendPushNotification(targetUser.fcmTokens, {
+        await sendPushNotification(targetUser.fcmTokens, {
           title: "Friend Request Accepted!",
           body: `${currentUser.name || currentUser.email} accepted your friend request.`,
           data: {
@@ -234,7 +234,7 @@ export async function POST(request: Request) {
 
     // Send push notification to target user
     if (targetUser.fcmTokens?.length) {
-      sendPushNotification(targetUser.fcmTokens, {
+      await sendPushNotification(targetUser.fcmTokens, {
         title: "New Friend Request!",
         body: `${currentUser.name || currentUser.email} sent you a friend request.`,
         data: {

@@ -50,7 +50,7 @@ export async function PATCH(
       ]);
 
       if (requester?.fcmTokens?.length) {
-        sendPushNotification(requester.fcmTokens, {
+        await sendPushNotification(requester.fcmTokens, {
           title: "Friend Request Accepted!",
           body: `${recipient?.name || recipient?.email || "Your friend"} accepted your friend request!`,
           data: {

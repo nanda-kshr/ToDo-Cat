@@ -191,7 +191,7 @@ export async function POST(request: Request) {
 
         // Push notification
         if (friend.fcmTokens?.length) {
-          sendPushNotification(friend.fcmTokens, {
+          await sendPushNotification(friend.fcmTokens, {
             title: "New Shared Task!",
             body: `${currentUser?.name || currentUser?.email || "A friend"} shared a task: "${task.title}"`,
             data: { taskId: task._id.toString() },

@@ -109,7 +109,7 @@ export async function POST(request: Request) {
       const friends = await User.find({ _id: { $in: validSharedWith } });
       for (const friend of friends) {
         if (friend.fcmTokens?.length) {
-          sendPushNotification(friend.fcmTokens, {
+          await sendPushNotification(friend.fcmTokens, {
             title: "New Shared Category!",
             body: `${currentUser?.name || currentUser?.email || "A friend"} shared the "${trimmedName}" category with you!`,
             data: { categoryId: category._id.toString() },

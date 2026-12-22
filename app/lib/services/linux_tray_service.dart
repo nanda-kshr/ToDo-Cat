@@ -26,6 +26,7 @@ class LinuxTrayService with TrayListener {
   String _speedMessage = '';
   List<Task> _tasks = [];
   bool _initialized = false;
+  final Map<String, String> _cachedIconPaths = {};
 
   void Function(String taskId)? onTaskToggled;
   VoidCallback? onQuickAddRequested;
@@ -45,8 +46,13 @@ class LinuxTrayService with TrayListener {
   }
 
   void _updateRunnerFrames() {
-    _totalFrames = ThemeService.instance.selectedRunner.value
-        .runFramesFor(isWhite: _isCatWhite());
+    final runner = ThemeService.instance.selectedRunner.value;
+    final isWhite = _isCatWhite();
+    _totalFrames = _activeTasks == 0
+        ? runner.sleepFramesFor(isWhite: isWhite)
+        : runner.runFramesFor(isWhite: isWhite);
+    if (_totalFrames <= 0) _totalFrames = 1;
+    _frame = _frame % _totalFrames;
   }
 
   void dispose() {
@@ -110,12 +116,22 @@ class LinuxTrayService with TrayListener {
       final runnerName =
           ThemeService.instance.selectedRunner.value.name.toLowerCase();
       final variant = _isCatWhite() ? '${runnerName}_white' : runnerName;
-      final assetPath = 'assets/runners/$variant/run/$frame.png';
+      final state = _activeTasks == 0 ? 'sleep' : 'run';
+      final cacheKey = '$variant/$state/$frame';
 
+      final cachedPath = _cachedIconPaths[cacheKey];
+      if (cachedPath != null && File(cachedPath).existsSync()) {
+        await trayManager.setIcon(cachedPath);
+        return;
+      }
+
+      final assetPath = 'assets/runners/$variant/$state/$frame.png';
       final bytes = await rootBundle.load(assetPath);
-      final tmpFile =
-          File('${Directory.systemTemp.path}/todocat_tray_$frame.png');
+      final tmpFile = File(
+        '${Directory.systemTemp.path}/todocat_tray_${variant}_${state}_$frame.png',
+      );
       await tmpFile.writeAsBytes(bytes.buffer.asUint8List());
+      _cachedIconPaths[cacheKey] = tmpFile.path;
       await trayManager.setIcon(tmpFile.path);
     } catch (_) {}
   }

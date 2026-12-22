@@ -343,6 +343,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       todayTotalCount: counts.todayTotal,
       catSpeed: counts.catSpeed,
       isFloatingOverlayRunning: _isFloatingOverlayRunning,
+      currentUserId: _user?.id,
     );
   }
 
@@ -506,11 +507,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   _TaskCounts? _cachedCounts;
   List<Task>? _lastCountTasks;
+  String? _lastCountUserId;
 
   _TaskCounts get _counts {
-    if (_cachedCounts == null || !identical(_lastCountTasks, _tasks)) {
+    if (_cachedCounts == null ||
+        !identical(_lastCountTasks, _tasks) ||
+        _lastCountUserId != _user?.id) {
       _lastCountTasks = _tasks;
-      _cachedCounts = _TaskCounts.fromTasks(_tasks);
+      _lastCountUserId = _user?.id;
+      _cachedCounts = _TaskCounts.fromTasks(_tasks, currentUserId: _user?.id);
     }
     return _cachedCounts!;
   }
@@ -581,6 +586,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final previousTasks = _tasks;
     final updatedTask = task.copyWith(
       completed: willComplete,
+      updatedAt: DateTime.now(),
       completedBy: task.isShared
           ? (willComplete
               ? [...task.completedBy, if (myId.isNotEmpty && !task.completedBy.contains(myId)) myId]
@@ -796,7 +802,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final isDark = ThemeService.instance.isDarkMode(context);
     final isWhite = ThemeService.instance.isCatWhite(context);
     final counts = _counts;
-    final todayTasks = _tasks.where((t) => !t.completed || isToday(t.updatedAt ?? t.createdAt)).toList();
+    final todayTasks = _tasks
+        .where((t) => !t.deleted && (!t.completed || isToday(t.updatedAt ?? t.createdAt)))
+        .toList();
     final tasksJson = jsonEncode(todayTasks.map((t) => t.toJson()).toList());
     final speedMessage = counts.active == 0 ? 'All caught up' : '${counts.active} tasks pending';
 
@@ -844,6 +852,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         (route) => false,
       );
     }
+    await FcmService().unregisterCurrentToken();
     await _apiService.logout();
   }
 
@@ -869,6 +878,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (mounted) {
           setState(() {
             _tasks = [newTask, ..._tasks];
+            _cachedFiltered = null;
+            _cachedTodayTasks = null;
+            _cachedEarlierTasks = null;
+            _cachedDeletedTasks = null;
           });
           _syncWidget();
         }
@@ -894,6 +907,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _tasks = [optimisticTask, ..._tasks];
         _cachedFiltered = null;
         _cachedTodayTasks = null;
+        _cachedEarlierTasks = null;
+        _cachedDeletedTasks = null;
       });
       _syncWidget();
     }
@@ -909,10 +924,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           _tasks = _tasks.map((t) => t.id == tempId ? serverTask : t).toList();
           _cachedFiltered = null;
           _cachedTodayTasks = null;
+          _cachedEarlierTasks = null;
+          _cachedDeletedTasks = null;
         });
         _syncWidget();
       }
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _tasks = _tasks.where((t) => t.id != tempId).toList();
+          _cachedFiltered = null;
+          _cachedTodayTasks = null;
+          _cachedEarlierTasks = null;
+          _cachedDeletedTasks = null;
+        });
+        _syncWidget();
+        AppToast.show(context, 'Failed to create task', isError: true);
+      }
+    }
   }
 
   Future<void> _editTask(Task task, {
@@ -938,6 +967,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (mounted) {
       setState(() {
         _tasks = _tasks.map((t) => t.id == task.id ? updatedTask : t).toList();
+        _cachedFiltered = null;
+        _cachedTodayTasks = null;
+        _cachedEarlierTasks = null;
+        _cachedDeletedTasks = null;
       });
       _syncWidget();
     }
@@ -1229,14 +1262,17 @@ class _TaskCounts {
     required this.catSpeed,
   });
 
-  factory _TaskCounts.fromTasks(List<Task> tasks) {
+  factory _TaskCounts.fromTasks(List<Task> tasks, {String? currentUserId}) {
     int active = 0;
     int completed = 0;
     int completedToday = 0;
 
     for (final t in tasks) {
       if (t.deleted) continue;
-      if (t.completed) {
+      final isDone = t.isShared && currentUserId != null && currentUserId.isNotEmpty
+          ? t.completedBy.contains(currentUserId)
+          : t.completed;
+      if (isDone) {
         completed++;
         if (isToday(t.updatedAt ?? t.createdAt)) {
           completedToday++;

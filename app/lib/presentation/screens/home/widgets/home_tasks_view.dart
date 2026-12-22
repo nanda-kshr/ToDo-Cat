@@ -66,8 +66,10 @@ class HomeTasksView extends StatefulWidget {
 }
 
 class _HomeTasksViewState extends State<HomeTasksView> {
+  static const int _deletedPageSize = 20;
   bool _isEarlierExpanded = false;
-  bool _isDeletedExpanded = true;
+  bool _isDeletedExpanded = false;
+  int _deletedDisplayLimit = _deletedPageSize;
 
   @override
   Widget build(BuildContext context) {
@@ -241,7 +243,12 @@ class _HomeTasksViewState extends State<HomeTasksView> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                 sliver: SliverToBoxAdapter(
                   child: InkWell(
-                    onTap: () => setState(() => _isDeletedExpanded = !_isDeletedExpanded),
+                    onTap: () => setState(() {
+                      _isDeletedExpanded = !_isDeletedExpanded;
+                      if (!_isDeletedExpanded) {
+                        _deletedDisplayLimit = _deletedPageSize;
+                      }
+                    }),
                     borderRadius: BorderRadius.circular(14),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -306,11 +313,13 @@ class _HomeTasksViewState extends State<HomeTasksView> {
                 ),
               ),
 
-              if (_isDeletedExpanded)
+              if (_isDeletedExpanded) ...[
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   sliver: SliverList.builder(
-                    itemCount: deletedTasks.length,
+                    itemCount: deletedTasks.length > _deletedDisplayLimit
+                        ? _deletedDisplayLimit
+                        : deletedTasks.length,
                     itemBuilder: (context, index) {
                       final task = deletedTasks[index];
                       return TaskCardTile(
@@ -326,6 +335,26 @@ class _HomeTasksViewState extends State<HomeTasksView> {
                     },
                   ),
                 ),
+                if (deletedTasks.length > _deletedDisplayLimit)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    sliver: SliverToBoxAdapter(
+                      child: TextButton(
+                        onPressed: () => setState(
+                          () => _deletedDisplayLimit += _deletedPageSize,
+                        ),
+                        child: Text(
+                          'Show more (${deletedTasks.length - _deletedDisplayLimit} remaining)',
+                          style: TextStyle(
+                            fontFamily: 'Sniglet',
+                            fontSize: 12,
+                            color: textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ],
 
             // 3. Completed Till Yesterday Section Header (Expandable Button)

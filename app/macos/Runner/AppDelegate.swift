@@ -523,6 +523,9 @@ class MenuBarCompanionManager: NSObject, NSPopoverDelegate {
        let data = tasksJson.data(using: .utf8),
        let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
       for item in list {
+        if (item["deleted"] as? Bool) == true {
+          continue
+        }
         if let id = item["id"] as? String,
            let title = item["title"] as? String, !title.isEmpty {
           let completed = (item["completed"] as? Bool) ?? false
@@ -631,6 +634,12 @@ class MenuBarCompanionManager: NSObject, NSPopoverDelegate {
         activeCount = max(0, activeCount - 1)
       } else {
         activeCount += 1
+      }
+      taskItems.sort { (t1, t2) -> Bool in
+        if t1.completed != t2.completed {
+          return !t1.completed && t2.completed
+        }
+        return false
       }
     }
     popoverController?.update(tasks: taskItems, activeCount: activeCount, runner: currentRunner)

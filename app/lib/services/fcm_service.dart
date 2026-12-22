@@ -213,4 +213,19 @@ class FcmService {
       debugPrint('[FCM] Error registering token on server: $e');
     }
   }
+
+  Future<void> unregisterCurrentToken() async {
+    try {
+      if (kIsWeb || (!Platform.isAndroid && !Platform.isIOS && !Platform.isMacOS)) {
+        return;
+      }
+      final token = _currentToken ?? await getSavedToken();
+      if (token != null && token.isNotEmpty) {
+        await ApiService().unregisterFcmToken(token);
+        debugPrint('[FCM] Unregistered token from server');
+      }
+    } catch (e) {
+      debugPrint('[FCM] Error unregistering token: $e');
+    }
+  }
 }

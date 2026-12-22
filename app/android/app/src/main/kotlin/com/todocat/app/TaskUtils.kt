@@ -63,8 +63,9 @@ object TaskUtils {
         }
     }
 
-    /** Returns true if task is pending or completed today (matches HomeScreen logic). */
+    /** Returns true if task is not deleted and is pending or completed today (matches HomeScreen logic). */
     fun isTodayTask(item: JSONObject): Boolean {
+        if (item.optBoolean("deleted", false)) return false
         val completed = item.optBoolean("completed", false)
         if (!completed) return true
         val updated = item.optString("updatedAt", "")
@@ -79,6 +80,7 @@ object TaskUtils {
         var completedToday = 0
         for (i in 0 until jsonArray.length()) {
             val item = jsonArray.getJSONObject(i)
+            if (item.optBoolean("deleted", false)) continue
             if (item.optBoolean("completed", false)) {
                 val updated = item.optString("updatedAt", "")
                 val created = item.optString("createdAt", "")
@@ -99,12 +101,15 @@ object TaskUtils {
         return ((activeCount / 5.0) * 100).toInt().coerceIn(0, 100)
     }
 
-    /** Counts pending (non-completed) tasks and returns Pair(activeCount, totalCount). */
+    /** Counts pending (non-completed, non-deleted) tasks and returns Pair(activeCount, totalCount). */
     fun countTasks(jsonArray: JSONArray): Pair<Int, Int> {
-        val total = jsonArray.length()
+        var total = 0
         var active = 0
-        for (i in 0 until total) {
-            if (!jsonArray.getJSONObject(i).optBoolean("completed", false)) active++
+        for (i in 0 until jsonArray.length()) {
+            val item = jsonArray.getJSONObject(i)
+            if (item.optBoolean("deleted", false)) continue
+            total++
+            if (!item.optBoolean("completed", false)) active++
         }
         return active to total
     }

@@ -54,6 +54,7 @@ class TodoCatListRemoteViewsFactory(
                 val array = JSONArray(jsonString)
                 for (i in 0 until array.length()) {
                     val item = array.getJSONObject(i)
+                    if (!TaskUtils.isTodayTask(item)) continue
                     tasks.add(
                         WidgetTask(
                             id = item.optString("id", ""),
