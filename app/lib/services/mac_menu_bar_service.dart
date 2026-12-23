@@ -57,6 +57,7 @@ class MacMenuBarService {
     required String runner,
     required bool isWhite,
     required bool isDark,
+    String colorVariant = 'auto',
     String? tasksJson,
   }) async {
     if (!isSupported) return;
@@ -69,6 +70,7 @@ class MacMenuBarService {
         'runner': runner,
         'isWhite': isWhite,
         'isDark': isDark,
+        'colorVariant': colorVariant,
         'isSleeping': activeCount <= 0 && speedPercent <= 0,
         'tasksJson': tasksJson,
       });

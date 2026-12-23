@@ -205,6 +205,7 @@ class TaskSyncService {
         runner: runner,
         isWhite: isWhite,
         isDark: isDark,
+        colorVariant: ThemeService.instance.catColorVariant.value,
         tasksJson: menuTasksJson,
       );
     }

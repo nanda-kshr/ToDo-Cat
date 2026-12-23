@@ -375,6 +375,7 @@ class MenuBarCompanionManager: NSObject, NSPopoverDelegate {
   private(set) var isEnabled: Bool = true
   private var currentRunner: String = "cat"
   private var isWhite: Bool = false
+  private var colorVariant: String = "auto"
   private var isSleeping: Bool = false
   private var speedPercent: Int = 15
   private var speedMessage: String = "All caught up"
@@ -501,7 +502,15 @@ class MenuBarCompanionManager: NSObject, NSPopoverDelegate {
   }
 
   private func updateAppearance() {
-    // Detect true menu bar brightness (independent of Flutter window theme)
+    if colorVariant == "white" {
+      self.isWhite = true
+      return
+    }
+    if colorVariant == "black" {
+      self.isWhite = false
+      return
+    }
+    // Auto mode: detect true menu bar brightness (independent of Flutter window theme)
     let match = statusItem?.button?.effectiveAppearance.bestMatch(from: [.darkAqua, .vibrantDark, .aqua, .vibrantLight])
     let isDarkMenuBar = (match == .darkAqua || match == .vibrantDark)
     self.isWhite = isDarkMenuBar
@@ -514,8 +523,10 @@ class MenuBarCompanionManager: NSObject, NSPopoverDelegate {
     let sleeping = (args["isSleeping"] as? Bool) ?? (speed <= 0)
     let active = (args["activeCount"] as? Int) ?? activeCount
     let total = (args["todayTotalCount"] as? Int) ?? todayTotalCount
+    let variant = (args["colorVariant"] as? String) ?? colorVariant
 
-    // Keep sprite contrast matched to macOS menu bar
+    let prevIsWhite = self.isWhite
+    self.colorVariant = variant
     updateAppearance()
 
     var parsedTasks: [MenuTaskItem] = []
@@ -543,7 +554,7 @@ class MenuBarCompanionManager: NSObject, NSPopoverDelegate {
       return false
     }
 
-    let visualChanged = (runner != currentRunner || sleeping != isSleeping)
+    let visualChanged = (runner != currentRunner || sleeping != isSleeping || self.isWhite != prevIsWhite)
     let speedChanged = (speed != speedPercent)
 
     self.currentRunner = runner
@@ -678,23 +689,25 @@ class MenuBarCompanionManager: NSObject, NSPopoverDelegate {
       count = isSleeping ? 6 : 7
     }
 
-    var loaded: [NSImage] = []
+    var rawImages: [NSImage] = []
     for i in 0..<count {
       let relativePath = "assets/runners/\(folder)/\(state)/\(i).png"
-      if let image = loadResizedImage(relativePath: relativePath) {
-        loaded.append(image)
+      if let image = loadRawImage(relativePath: relativePath) {
+        rawImages.append(image)
       }
     }
 
     // Fallback if white variant is missing for some frame
-    if loaded.isEmpty && isWhite {
+    if rawImages.isEmpty && isWhite {
       for i in 0..<count {
         let fallbackPath = "assets/runners/\(currentRunner)/\(state)/\(i).png"
-        if let image = loadResizedImage(relativePath: fallbackPath) {
-          loaded.append(image)
+        if let image = loadRawImage(relativePath: fallbackPath) {
+          rawImages.append(image)
         }
       }
     }
+
+    let loaded = cropAndResizeFrames(rawImages, targetHeight: 36)
 
     cachedFolder = folder
     cachedState = state
@@ -712,14 +725,94 @@ class MenuBarCompanionManager: NSObject, NSPopoverDelegate {
     }
   }
 
-  private func loadResizedImage(relativePath: String) -> NSImage? {
+  private func loadRawImage(relativePath: String) -> NSImage? {
     guard let path = resolveAssetPath(relativePath) else { return nil }
-    guard let img = NSImage(contentsOfFile: path) else { return nil }
+    return NSImage(contentsOfFile: path)
+  }
 
-    let targetSize = NSSize(width: 28, height: 28)
-    img.size = targetSize
-    img.isTemplate = false
-    return img
+  private func alphaBoundingBox(of cgImage: CGImage) -> CGRect? {
+    let width = cgImage.width
+    let height = cgImage.height
+    guard width > 0, height > 0 else { return nil }
+
+    let bytesPerPixel = 4
+    let bytesPerRow = bytesPerPixel * width
+    var pixels = [UInt8](repeating: 0, count: bytesPerRow * height)
+
+    guard let context = CGContext(
+      data: &pixels,
+      width: width,
+      height: height,
+      bitsPerComponent: 8,
+      bytesPerRow: bytesPerRow,
+      space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    ) else { return nil }
+
+    context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+
+    var minX = width
+    var minY = height
+    var maxX = -1
+    var maxY = -1
+
+    for y in 0..<height {
+      let rowOffset = y * bytesPerRow
+      for x in 0..<width {
+        let alpha = pixels[rowOffset + x * bytesPerPixel + 3]
+        if alpha > 10 {
+          if x < minX { minX = x }
+          if x > maxX { maxX = x }
+          if y < minY { minY = y }
+          if y > maxY { maxY = y }
+        }
+      }
+    }
+
+    guard maxX >= minX, maxY >= minY else { return nil }
+    return CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)
+  }
+
+  private func cropAndResizeFrames(_ images: [NSImage], targetHeight: CGFloat) -> [NSImage] {
+    guard !images.isEmpty else { return [] }
+
+    let cgImages: [CGImage] = images.compactMap {
+      var rect = CGRect(origin: .zero, size: $0.size)
+      return $0.cgImage(forProposedRect: &rect, context: nil, hints: nil)
+    }
+    guard cgImages.count == images.count else {
+      return images.map {
+        $0.size = NSSize(width: targetHeight, height: targetHeight)
+        $0.isTemplate = false
+        return $0
+      }
+    }
+
+    // Union bounding box across all frames so animation doesn't jitter or rescale
+    var unionBox: CGRect?
+    for cg in cgImages {
+      if let box = alphaBoundingBox(of: cg) {
+        unionBox = unionBox?.union(box) ?? box
+      }
+    }
+
+    guard let cropRect = unionBox, cropRect.width > 0, cropRect.height > 0 else {
+      return images.map {
+        $0.size = NSSize(width: targetHeight, height: targetHeight)
+        $0.isTemplate = false
+        return $0
+      }
+    }
+
+    let aspect = cropRect.width / cropRect.height
+    let drawSize = NSSize(width: targetHeight * aspect, height: targetHeight)
+
+    return cgImages.map { cg in
+      let cropped = cg.cropping(to: cropRect) ?? cg
+      let img = NSImage(cgImage: cropped, size: drawSize)
+      img.isTemplate = false
+      return img
+    }
   }
 
   private func resolveAssetPath(_ relativePath: String) -> String? {
